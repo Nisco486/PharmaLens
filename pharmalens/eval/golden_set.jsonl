@@ -1,0 +1,3 @@
+{"question": "What are the contraindications of metformin?", "reference": "Severe renal impairment (eGFR below 30 mL/min/1.73 m2), hypersensitivity to metformin, and acute or chronic metabolic acidosis including diabetic ketoacidosis.", "drugs": ["metformin"]}
+{"question": "Does warfarin have a boxed warning, and what is it about?", "reference": "Yes. Warfarin can cause major or fatal bleeding; INR should be monitored regularly.", "drugs": ["warfarin"]}
+{"question": "Which drugs interact with atorvastatin and increase the risk of myopathy?", "reference": "Strong CYP3A4 inhibitors such as clarithromycin and itraconazole, cyclosporine, gemfibrozil and other fibrates, and niacin increase the risk of myopathy and rhabdomyolysis.", "drugs": ["atorvastatin"]}
