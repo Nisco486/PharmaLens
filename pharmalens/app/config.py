@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     qdrant_url: str = "http://localhost:6333"
     qdrant_collection: str = "drug_labels"
     redis_url: str = "redis://localhost:6379/0"
-    database_url: str = "postgresql://pharmalens:pharmalens@localhost:5432/pharmalens"
+    database_url: str = "postgresql://pharmalens:pharmalens@localhost:5434/pharmalens"
 
     cache_similarity_threshold: float = 0.95
     chunk_size: int = 512

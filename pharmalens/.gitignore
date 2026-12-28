@@ -8,3 +8,4 @@ venv/
 data/raw/
 eval/results/
 *.db
+.deepeval/

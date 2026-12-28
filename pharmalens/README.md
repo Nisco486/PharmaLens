@@ -61,11 +61,11 @@ Client ──► FastAPI (validation, error handling, async)
 
 ```bash
 git clone https://github.com/Nisco486/PharmaLens.git
-cd PharmaLens
+cd PharmaLens/pharmalens
 cp .env.example .env            # add OPENAI_API_KEY (or set LLM_PROVIDER=ollama)
-docker compose up -d qdrant redis postgres
+docker compose up -d postgres
 pip install -r requirements.txt
-python -m scripts.ingest --drugs metformin atorvastatin warfarin --limit 50
+python -m scripts.ingest --file data/drugs.txt --limit 5
 uvicorn app.main:app --reload
 ```
 

@@ -8,11 +8,14 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pharmalens
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install fastapi pydantic pydantic-settings httpx pytest pytest-asyncio ruff
-      - run: ruff check app tests
+      - run: pip install fastapi pydantic pydantic-settings httpx "psycopg[binary]" pytest pytest-asyncio ruff
+      - run: ruff check app tests scripts
       - run: pytest tests -q
