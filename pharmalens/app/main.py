@@ -1,6 +1,12 @@
+from functools import lru_cache
+
+import psycopg
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
+from qdrant_client import AsyncQdrantClient
 
+from app.config import get_settings
+from app.db.repository import fetch_chunks
 from app.llm.base import LLMClient, LLMError
 from app.llm.factory import get_llm
 from app.retrieval.retriever import HybridRetriever
@@ -22,8 +28,13 @@ app = FastAPI(
 )
 
 
+@lru_cache  # build it once, on the first question, then reuse it
 def get_retriever() -> HybridRetriever:
-    return HybridRetriever()
+    settings = get_settings()
+    with psycopg.connect(settings.database_url) as conn:
+        chunks = fetch_chunks(conn)
+    client = AsyncQdrantClient(url=settings.qdrant_url)
+    return HybridRetriever(client, settings.qdrant_collection, get_llm(), chunks)
 
 
 @app.exception_handler(LLMError)

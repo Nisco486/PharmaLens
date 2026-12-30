@@ -5,10 +5,24 @@ from app.llm.base import LLMClient, LLMError, LLMResult
 
 
 class OpenAIClient(LLMClient):
-    def __init__(self, api_key: str, model: str, embedding_model: str):
-        self._client = AsyncOpenAI(api_key=api_key)
+    """Works with OpenAI, and with any server that copies its API, such as Ollama."""
+
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        embedding_model: str,
+        base_url: str | None = None,
+        provider: str = "openai",
+        timeout: float = 30.0,
+    ):
+        self._client = AsyncOpenAI(api_key=api_key, base_url=base_url, timeout=timeout)
         self._model = model
         self._embedding_model = embedding_model
+        self._provider = provider
+
+    def _error(self, exc: APIError) -> LLMError:
+        return LLMError(str(exc), provider=self._provider, retryable=True)
 
     async def complete(self, messages, temperature: float = 0.0) -> LLMResult:
         try:
@@ -16,7 +30,7 @@ class OpenAIClient(LLMClient):
                 model=self._model, messages=messages, temperature=temperature
             )
         except APIError as exc:
-            raise LLMError(str(exc), provider="openai", retryable=True) from exc
+            raise self._error(exc) from exc
         usage = resp.usage
         return LLMResult(
             text=resp.choices[0].message.content or "",
@@ -26,19 +40,21 @@ class OpenAIClient(LLMClient):
         )
 
     async def structured(self, messages, schema: type[BaseModel]) -> BaseModel:
-        # Structured outputs: the SDK converts the Pydantic model to a JSON schema
-        # and validates the response.
+        # The SDK turns the Pydantic model into a JSON schema and validates the reply.
         try:
             resp = await self._client.beta.chat.completions.parse(
                 model=self._model, messages=messages, response_format=schema, temperature=0
             )
         except APIError as exc:
-            raise LLMError(str(exc), provider="openai", retryable=True) from exc
+            raise self._error(exc) from exc
         parsed = resp.choices[0].message.parsed
         if parsed is None:
-            raise LLMError("Model refused or returned no parsable output", provider="openai")
+            raise LLMError("Model refused or returned no parsable output", provider=self._provider)
         return parsed
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
-        resp = await self._client.embeddings.create(model=self._embedding_model, input=texts)
+        try:
+            resp = await self._client.embeddings.create(model=self._embedding_model, input=texts)
+        except APIError as exc:
+            raise self._error(exc) from exc
         return [d.embedding for d in resp.data]

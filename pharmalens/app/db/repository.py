@@ -5,6 +5,7 @@ import uuid
 import psycopg
 
 from app.ingestion.chunking import Chunk
+from app.retrieval.models import StoredChunk
 
 
 def upsert_drug(conn: psycopg.Connection, generic_name: str, brand_names: list[str]) -> int:
@@ -57,3 +58,17 @@ def replace_chunks(conn: psycopg.Connection, document_id: int, chunks: list[Chun
             ],
         )
     return len(chunks)
+
+
+def fetch_chunks(conn: psycopg.Connection) -> list[StoredChunk]:
+    """Read every chunk together with its drug name and label id."""
+    rows = conn.execute(
+        """
+        SELECT c.id::text, c.text, d.generic_name, c.section, doc.set_id
+        FROM chunks c
+        JOIN documents doc ON doc.id = c.document_id
+        JOIN drugs d ON d.id = doc.drug_id
+        ORDER BY d.generic_name, doc.set_id, c.section, c.chunk_index
+        """
+    ).fetchall()
+    return [StoredChunk(*row) for row in rows]

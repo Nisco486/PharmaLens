@@ -13,11 +13,10 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.0-flash"
     ollama_base_url: str = "http://localhost:11434"
-    ollama_model: str = "llama3.1:8b"
+    ollama_model: str = "pharmalens-llm"
+    ollama_embedding_model: str = "nomic-embed-text"
 
-    embedding_provider: Literal["openai", "local"] = "openai"
     embedding_model: str = "text-embedding-3-small"
-    local_embedding_model: str = "BAAI/bge-small-en-v1.5"
 
     qdrant_url: str = "http://localhost:6333"
     qdrant_collection: str = "drug_labels"

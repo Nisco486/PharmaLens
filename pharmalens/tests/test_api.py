@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from app.llm.base import LLMClient, LLMResult
 from app.llm.factory import get_llm
 from app.main import app, get_retriever
-from app.retrieval.retriever import RetrievedChunk
+from app.retrieval.models import RetrievedChunk
 
 
 class FakeLLM(LLMClient):
