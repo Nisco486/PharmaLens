@@ -16,6 +16,13 @@ SECTIONS = [
     "boxed_warning",
     "drug_interactions",
     "adverse_reactions",
+    "warnings",
+    "precautions",
+    "do_not_use",
+    "ask_doctor",
+    "ask_doctor_or_pharmacist",
+    "when_using",
+    "stop_use",
 ]
 
 

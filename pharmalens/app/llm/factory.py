@@ -2,20 +2,22 @@ from functools import lru_cache
 
 from app.config import get_settings
 from app.llm.base import LLMClient
+from app.llm.openai_client import OpenAIClient
 
 
 @lru_cache
 def get_llm() -> LLMClient:
     s = get_settings()
     if s.llm_provider == "openai":
-        from app.llm.openai_client import OpenAIClient
-
-        return OpenAIClient(s.openai_api_key, s.openai_model, s.embedding_model)
-    if s.llm_provider == "gemini":
-        # TODO(M2): implement GeminiClient with google-genai (response_schema for structured output)
-        raise NotImplementedError("GeminiClient not implemented yet")
+        return OpenAIClient(s.openai_api_key, s.openai_model, s.embedding_model, timeout=s.request_timeout_s)
     if s.llm_provider == "ollama":
-        # TODO(M2): implement OllamaClient; Ollama exposes an OpenAI-compatible API at /v1,
-        # so AsyncOpenAI(base_url=f"{s.ollama_base_url}/v1", api_key="ollama") is a quick start.
-        raise NotImplementedError("OllamaClient not implemented yet")
-    raise ValueError(f"Unknown LLM provider: {s.llm_provider}")
+        # Ollama copies OpenAI's API, so the same client works with a different address.
+        return OpenAIClient(
+            api_key="ollama",  # required by the library, ignored by Ollama
+            model=s.ollama_model,
+            embedding_model=s.ollama_embedding_model,
+            base_url=f"{s.ollama_base_url}/v1",
+            provider="ollama",
+            timeout=300.0,  # a local model can be slow, mainly on its first answer
+        )
+    raise NotImplementedError(f"{s.llm_provider} is not supported yet")
