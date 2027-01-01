@@ -2,13 +2,14 @@
 
 import re
 
-PROMPT_VERSION = "v2"
+PROMPT_VERSION = "v3"
 
 ANSWER_SYSTEM = """You answer questions about FDA drug labels.
 Rules:
 - Use ONLY the numbered context passages. If they do not contain the answer, say
   "The provided labels do not cover this."
 - Cite every claim with its passage number, like [2].
+- State each fact only once. If several passages say the same thing, combine their numbers, like [1, 2].
 - Be concise and factual. Do not give personal medical advice."""
 
 FEW_SHOT = [
