@@ -9,7 +9,7 @@ import psycopg
 import pytest
 
 from app.config import get_settings
-from app.db.repository import replace_chunks, upsert_document, upsert_drug
+from app.db.repository import fetch_best_label, insert_query_log, replace_chunks, upsert_document, upsert_drug
 from app.ingestion.chunking import Chunk
 
 
@@ -47,3 +47,23 @@ def test_replace_chunks_overwrites_old_chunks(conn):
     replace_chunks(conn, doc_id, [Chunk("new text here", "warnings", 0, "fixed")])
     rows = conn.execute("SELECT text, token_count FROM chunks WHERE document_id = %s", (doc_id,)).fetchall()
     assert rows == [("new text here", 3)]
+
+
+def test_fetch_best_label_picks_the_most_complete_one(conn):
+    drug_id = upsert_drug(conn, "testdrug", [])
+    short = upsert_document(conn, drug_id, LABEL)
+    replace_chunks(conn, short, [Chunk("only this", "warnings", 0, "fixed")])
+    full = upsert_document(conn, drug_id, {**LABEL, "set_id": "test-set-id-2"})
+    replace_chunks(
+        conn,
+        full,
+        [Chunk("b", "warnings", 1, "fixed"), Chunk("a", "warnings", 0, "fixed"), Chunk("c", "boxed_warning", 0, "fixed")],
+    )
+    assert fetch_best_label(conn, "testdrug") == ("test-set-id-2", {"warnings": "a\nb", "boxed_warning": "c"})
+    assert fetch_best_label(conn, "not-a-drug") is None
+
+
+def test_insert_query_log(conn):
+    insert_query_log(conn, "ask", "test question", "ollama", "test-model", 123)
+    row = conn.execute("SELECT endpoint, latency_ms FROM query_logs WHERE question = 'test question'").fetchone()
+    assert row == ("ask", 123)

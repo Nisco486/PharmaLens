@@ -2,7 +2,7 @@
 
 import re
 
-PROMPT_VERSION = "v3"
+PROMPT_VERSION = "v4"
 
 ANSWER_SYSTEM = """You answer questions about FDA drug labels.
 Rules:
@@ -23,8 +23,25 @@ FEW_SHOT = [
     },
 ]
 
-EXTRACT_SYSTEM = """Extract the requested fields from the drug label sections provided.
-Use only information present in the text. Leave a field empty or null if it is not stated."""
+EXTRACT_SYSTEM = """You turn an FDA drug label into JSON.
+Rules:
+- Use only information written in the label sections. Never use your own knowledge.
+- If something is not stated, use null, or an empty list.
+- Write short phrases, with at most 5 items in each list."""
+
+PLAN_SYSTEM = """You plan how to answer a task about medicines. You do not answer it yourself.
+Choose tool calls:
+- extract_label: key facts of one drug (uses, dose, contraindications, boxed warning, interactions, side effects).
+- search_labels: passages about one specific topic for one drug. Put the topic in "query".
+Rules:
+- Each call is for one drug. To compare drugs, make the same calls for every drug.
+- Use only drugs from the available list. Use at most 5 calls."""
+
+WRITE_SYSTEM = """You answer a task about medicines using notes taken from FDA drug labels.
+Rules:
+- Use ONLY the notes. If they do not cover part of the task, say so.
+- Name the drug for every fact. When comparing, cover each drug and then state the main differences.
+- Be concise and factual. Do not give personal medical advice."""
 
 
 def remove_label_references(text: str) -> str:

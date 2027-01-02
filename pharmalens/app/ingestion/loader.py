@@ -63,12 +63,16 @@ def parse_label(item: dict, generic_name: str) -> dict:
         "sections": {k: v for k, v in sections.items() if v},
     }
 
+def is_single_ingredient(item: dict) -> bool:
+    """False for combination medicines, such as sitagliptin with metformin."""
+    return len(item.get("openfda", {}).get("substance_name", [])) <= 1
 
 async def fetch_labels(client: httpx.AsyncClient, generic_name: str, limit: int = 5) -> list[dict]:
     """Download up to `limit` labels for one drug. Returns [] if openFDA has none."""
-    params = {"search": f'openfda.generic_name:"{generic_name}"', "limit": limit}
+    params = {"search": f'openfda.generic_name:"{generic_name}"', "limit": min(limit * 5, 1000)}
     resp = await client.get(OPENFDA_URL, params=params)
     if resp.status_code == 404:  # openFDA answers 404 when nothing matches
         return []
     resp.raise_for_status()      # any other error (429, 500...) raises an exception
-    return [parse_label(item, generic_name) for item in resp.json().get("results", [])]
+    items = [item for item in resp.json().get("results", []) if is_single_ingredient(item)]
+    return [parse_label(item, generic_name) for item in items[:limit]]

@@ -1,10 +1,12 @@
+import time
 from functools import lru_cache
 
 import psycopg
-from fastapi import Depends, FastAPI, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from qdrant_client import AsyncQdrantClient
 
+from app.agents.graph import run_agent
 from app.config import get_settings
 from app.db.repository import fetch_chunks
 from app.llm.base import LLMClient, LLMError
@@ -17,9 +19,11 @@ from app.schemas import (
     AskResponse,
     ErrorResponse,
     ExtractRequest,
-    LabelSummary,
+    ExtractResponse,
 )
 from app.services.answer import answer_question
+from app.services.extract import LabelNotFound, load_label, summarize_label
+from app.services.query_log import save_query
 
 app = FastAPI(
     title="PharmaLens",
@@ -35,6 +39,19 @@ def get_retriever() -> HybridRetriever:
         chunks = fetch_chunks(conn)
     client = AsyncQdrantClient(url=settings.qdrant_url)
     return HybridRetriever(client, settings.qdrant_collection, get_llm(), chunks)
+
+
+def get_label_loader():
+    return load_label
+
+
+def get_query_logger():
+    return save_query
+
+
+@app.exception_handler(LabelNotFound)
+async def label_not_found_handler(_: Request, exc: LabelNotFound):
+    return JSONResponse(status_code=404, content=ErrorResponse(error="label_not_found", detail=str(exc)).model_dump())
 
 
 @app.exception_handler(LLMError)
@@ -56,19 +73,40 @@ async def health():
 @app.post("/v1/ask", response_model=AskResponse, responses={502: {"model": ErrorResponse}})
 async def ask(
     req: AskRequest,
+    background: BackgroundTasks,
     llm: LLMClient = Depends(get_llm),
     retriever: HybridRetriever = Depends(get_retriever),
+    log_query=Depends(get_query_logger),
 ):
-    return await answer_question(req, llm, retriever)
+    response = await answer_question(req, llm, retriever)
+    background.add_task(log_query, "ask", req.question, response.latency_ms)
+    return response
 
 
-@app.post("/v1/extract", response_model=LabelSummary)
-async def extract(req: ExtractRequest):
-    # TODO(M3): load sections for req.drug, call llm.structured(messages, LabelSummary)
-    raise NotImplementedError("Extraction is planned for milestone 3")
+@app.post("/v1/extract", response_model=ExtractResponse, responses={404: {"model": ErrorResponse}})
+async def extract(
+    req: ExtractRequest,
+    background: BackgroundTasks,
+    llm: LLMClient = Depends(get_llm),
+    label_loader=Depends(get_label_loader),
+    log_query=Depends(get_query_logger),
+):
+    response = await summarize_label(req.drug, llm, label_loader)
+    background.add_task(log_query, "extract", req.drug, response.latency_ms)
+    return response
 
 
 @app.post("/v1/agent", response_model=AgentResponse)
-async def agent(req: AgentRequest):
-    # TODO(M3): run the LangGraph agent from app.agents.graph
-    raise NotImplementedError("Agent is planned for milestone 3")
+async def agent(
+    req: AgentRequest,
+    background: BackgroundTasks,
+    llm: LLMClient = Depends(get_llm),
+    retriever: HybridRetriever = Depends(get_retriever),
+    label_loader=Depends(get_label_loader),
+    log_query=Depends(get_query_logger),
+):
+    start = time.perf_counter()
+    answer, steps = await run_agent(req.task, llm, retriever, label_loader)
+    latency_ms = int((time.perf_counter() - start) * 1000)
+    background.add_task(log_query, "agent", req.task, latency_ms)
+    return AgentResponse(answer=answer, steps=steps, latency_ms=latency_ms)

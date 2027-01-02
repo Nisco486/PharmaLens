@@ -39,20 +39,35 @@ class ExtractRequest(BaseModel):
 
 
 class LabelSummary(BaseModel):
-    """Structured output returned by the extraction component."""
+    """The fields the LLM must fill in from a drug label."""
 
     drug: str
     indications: list[str]
-    adult_dosage: str | None = None
+    adult_dosage: str | None
     contraindications: list[str]
-    boxed_warning: str | None = None
-    major_interactions: list[str] = []
-    common_adverse_reactions: list[str] = []
+    boxed_warning: str | None
+    major_interactions: list[str]
+    common_adverse_reactions: list[str]
 
+
+class ExtractResponse(BaseModel):
+    set_id: str  # which label the facts came from
+    summary: LabelSummary
+    latency_ms: int
 
 class AgentRequest(BaseModel):
     task: str = Field(min_length=5, max_length=1000, examples=["Compare the bleeding risks of warfarin and apixaban"])
 
+class ToolCall(BaseModel):
+    """One step the agent wants to take."""
+
+    tool: Literal["extract_label", "search_labels"]
+    drug: str
+    query: str = Field(description="What to search for. Leave empty for extract_label.")
+
+
+class Plan(BaseModel):
+    calls: list[ToolCall]
 
 class AgentResponse(BaseModel):
     answer: str

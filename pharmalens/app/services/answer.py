@@ -38,7 +38,7 @@ async def answer_question(req: AskRequest, llm: LLMClient, retriever: HybridRetr
         for i, c in enumerate(chunks, start=1)
         if i in used
     ]
-    # TODO(M3): log to query_logs; (M5): store in cache
+    # TODO(M5): store in cache
     return AskResponse(
         answer=result.text,
         citations=citations,

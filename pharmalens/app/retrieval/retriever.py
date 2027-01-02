@@ -58,7 +58,7 @@ class HybridRetriever:
         self._llm = llm
         self._chunks = chunks
         self._by_id = {c.id: c for c in chunks}
-        self._drug_names = {c.drug for c in chunks}
+        self.drug_names = {c.drug for c in chunks}
         self._bm25 = BM25Okapi([tokenize(c.search_text()) for c in chunks]) if chunks else None
 
     def keyword_search(self, question: str, limit: int, drugs: list[str] | None) -> list[str]:
@@ -71,7 +71,7 @@ class HybridRetriever:
 
     async def retrieve(self, question: str, top_k: int = 5, drugs: list[str] | None = None) -> list[RetrievedChunk]:
         if not drugs:  # no filter given: use the drugs named in the question, if any
-            drugs = [name for name in self._drug_names if name in question.lower()]
+            drugs = [name for name in self.drug_names if name in question.lower()]
         drugs = [d.lower().strip() for d in drugs] or None
         candidates = max(50, top_k * 10)  # look at many, because near-duplicates are dropped below
         dense = await dense_search(self._client, self._collection, self._llm, question, candidates, drugs)
