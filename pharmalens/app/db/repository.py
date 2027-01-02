@@ -72,3 +72,39 @@ def fetch_chunks(conn: psycopg.Connection) -> list[StoredChunk]:
         """
     ).fetchall()
     return [StoredChunk(*row) for row in rows]
+def fetch_best_label(conn: psycopg.Connection, drug: str) -> tuple[str, dict[str, str]] | None:
+    """Return (set_id, {section: text}) for the drug's most complete label, newest first on a tie."""
+    document = conn.execute(
+        """
+        SELECT doc.id, doc.set_id
+        FROM documents doc
+        JOIN drugs d ON d.id = doc.drug_id
+        JOIN chunks c ON c.document_id = doc.id
+        WHERE d.generic_name = %s
+        GROUP BY doc.id
+        ORDER BY COUNT(DISTINCT c.section) DESC, doc.effective_date DESC NULLS LAST, doc.id
+        LIMIT 1
+        """,
+        (drug,),
+    ).fetchone()
+    if document is None:
+        return None
+    rows = conn.execute(
+        """
+        SELECT section, string_agg(text, E'\\n' ORDER BY chunk_index)
+        FROM chunks
+        WHERE document_id = %s
+        GROUP BY section
+        """,
+        (document[0],),
+    ).fetchall()
+    return document[1], dict(rows)
+
+
+def insert_query_log(
+    conn: psycopg.Connection, endpoint: str, question: str, provider: str, model: str, latency_ms: int
+) -> None:
+    conn.execute(
+        "INSERT INTO query_logs (endpoint, question, provider, model, latency_ms) VALUES (%s, %s, %s, %s, %s)",
+        (endpoint, question, provider, model, latency_ms),
+    )

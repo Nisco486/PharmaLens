@@ -2,7 +2,7 @@ from fastapi.testclient import TestClient
 
 from app.llm.base import LLMClient, LLMResult
 from app.llm.factory import get_llm
-from app.main import app, get_retriever
+from app.main import app, get_query_logger, get_retriever
 from app.retrieval.models import RetrievedChunk
 
 
@@ -24,6 +24,7 @@ class FakeRetriever:
 
 app.dependency_overrides[get_llm] = lambda: FakeLLM()
 app.dependency_overrides[get_retriever] = lambda: FakeRetriever()
+app.dependency_overrides[get_query_logger] = lambda: lambda *row: None  # do not write to the real database
 client = TestClient(app)
 
 

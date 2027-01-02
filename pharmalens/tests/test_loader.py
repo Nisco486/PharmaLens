@@ -1,6 +1,6 @@
 from datetime import date
 
-from app.ingestion.loader import clean_text, parse_date, parse_label
+from app.ingestion.loader import clean_text, is_single_ingredient, parse_date, parse_label
 
 # A small fake openFDA record with the same shape as the real API's.
 FAKE_ITEM = {
@@ -35,3 +35,9 @@ def test_parse_label_keeps_only_wanted_sections():
     assert label["manufacturer"] == "Example Pharma"
     assert list(label["sections"]) == ["contraindications"]  # empty boxed_warning dropped
     assert "<br/>" not in label["sections"]["contraindications"]
+
+
+def test_combination_medicines_are_detected():
+    assert is_single_ingredient({"openfda": {"substance_name": ["METFORMIN HYDROCHLORIDE"]}})
+    assert not is_single_ingredient({"openfda": {"substance_name": ["SITAGLIPTIN", "METFORMIN HYDROCHLORIDE"]}})
+    assert is_single_ingredient({})  # unknown: keep it

@@ -16,6 +16,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install fastapi pydantic pydantic-settings httpx "psycopg[binary]" openai qdrant-client rank-bm25 pytest pytest-asyncio ruff
+      - run: pip install fastapi pydantic pydantic-settings httpx "psycopg[binary]" openai qdrant-client rank-bm25 langgraph pytest pytest-asyncio ruff
       - run: ruff check app tests scripts
       - run: pytest tests -q
